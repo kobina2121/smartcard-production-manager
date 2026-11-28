@@ -21,4 +21,13 @@ pgdata/
 
 # Electron
 out/
+
+# Build artifacts / bundled offline server
+build/
+vendor/
+*.exe
+*.blockmap
+
+# Large official Windows PostgreSQL installer payload (used by package:win)
+apps/desktop/vendor/postgresql-16-windows-x64.exe
 EOF

@@ -4,8 +4,9 @@
   "private": true,
   "description": "Offline-first desktop production management system for Milling & Embedding and Printing / Serialization.",
   "scripts": {
-    "dev": "pnpm --filter @scpm/shared build && pnpm --parallel --filter \"./apps/*\" dev",
+    "dev": "pnpm --filter @scpm/desktop dev",
     "build": "pnpm -r build",
+    "package:win": "pnpm --filter @scpm/server prisma:generate && pnpm -r build && node apps/desktop/scripts/prepare-offline-server.js && pnpm --filter @scpm/desktop package:win",
     "lint": "pnpm -r lint",
     "test": "pnpm -r test",
     "db:migrate": "pnpm --filter @scpm/server prisma:migrate",
