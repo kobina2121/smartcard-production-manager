@@ -249,29 +249,55 @@ export async function defectSummary(from: string, to: string, machineId?: string
   const selectedMachineIds = typedMachineIds
     ? typedMachineIds.filter((id) => !machineId || id === machineId)
     : machineId ? [machineId] : undefined;
-  const where: any = {
-    productionRecord: {
-      isDeleted: false,
-      productionDate: { gte: new Date(from), lte: new Date(to) },
-      ...(selectedMachineIds ? { machineId: { in: selectedMachineIds } } : {}),
-    },
+  const endExclusive = new Date(to);
+  endExclusive.setUTCDate(endExclusive.getUTCDate() + 1);
+  const recordWhere: any = {
+    isDeleted: false,
+    productionDate: { gte: new Date(from), lt: endExclusive },
+    ...(selectedMachineIds ? { machineId: { in: selectedMachineIds } } : {}),
   };
-  const defects = await prisma.productionDefect.findMany({
-    where,
-    include: { defectCategory: true, productionRecord: { include: { machine: true, shift: true } } },
-  });
+  const [records, defects] = await Promise.all([
+    prisma.productionRecord.findMany({
+      where: recordWhere,
+      select: {
+        machineId: true,
+        badQty: true,
+        shiftId: true,
+        machine: { select: { id: true, code: true, name: true, machineCategory: true, subcategory: true } },
+      },
+    }),
+    prisma.productionDefect.findMany({
+      where: { productionRecord: recordWhere },
+      include: { defectCategory: true, productionRecord: { include: { machine: true, shift: true } } },
+    }),
+  ]);
   const byCategory = new Map<string, { code: string; name: string; quantity: number }>();
-  const byMachine = new Map<string, { machineId: string; code: string; name: string; machineCategory: string; subcategory: string | null; quantity: number }>();
+  const byMachine = new Map<string, { machineId: string; code: string; name: string; machineCategory: string; subcategory: string | null; badCards: number; classifiedCards: number }>();
   const byShift = new Map<string, { code: string; quantity: number }>();
-  let total = 0;
+  let totalBadCards = 0;
+  let totalClassifiedCards = 0;
+  for (const record of records) {
+    totalBadCards += record.badQty;
+    const machine = byMachine.get(record.machineId) ?? {
+      machineId: record.machine.id,
+      code: record.machine.code,
+      name: record.machine.name,
+      machineCategory: record.machine.machineCategory,
+      subcategory: record.machine.subcategory,
+      badCards: 0,
+      classifiedCards: 0,
+    };
+    machine.badCards += record.badQty;
+    byMachine.set(record.machineId, machine);
+  }
   for (const d of defects) {
-    total += d.quantity;
+    totalClassifiedCards += d.quantity;
     const cat = byCategory.get(d.defectCategoryId) ?? { code: d.defectCategory.code, name: d.defectCategory.name, quantity: 0 };
     cat.quantity += d.quantity;
     byCategory.set(d.defectCategoryId, cat);
 
-    const m = byMachine.get(d.productionRecord.machineId) ?? { machineId: d.productionRecord.machineId, code: d.productionRecord.machine.code, name: d.productionRecord.machine.name, machineCategory: d.productionRecord.machine.machineCategory, subcategory: d.productionRecord.machine.subcategory, quantity: 0 };
-    m.quantity += d.quantity;
+    const m = byMachine.get(d.productionRecord.machineId) ?? { machineId: d.productionRecord.machineId, code: d.productionRecord.machine.code, name: d.productionRecord.machine.name, machineCategory: d.productionRecord.machine.machineCategory, subcategory: d.productionRecord.machine.subcategory, badCards: 0, classifiedCards: 0 };
+    m.classifiedCards += d.quantity;
     byMachine.set(d.productionRecord.machineId, m);
 
     const sh = byShift.get(d.productionRecord.shiftId) ?? { code: d.productionRecord.shift.code, quantity: 0 };
@@ -281,9 +307,15 @@ export async function defectSummary(from: string, to: string, machineId?: string
   return {
     from,
     to,
-    total,
+    total: totalBadCards,
+    totalBadCards,
+    totalClassifiedCards,
+    unclassifiedBadCards: Math.max(0, totalBadCards - totalClassifiedCards),
     byCategory: Array.from(byCategory.values()).sort((a, b) => b.quantity - a.quantity),
-    byMachine: Array.from(byMachine.values()).sort((a, b) => b.quantity - a.quantity),
+    byMachine: Array.from(byMachine.values()).map((machine) => ({
+      ...machine,
+      unclassifiedBadCards: Math.max(0, machine.badCards - machine.classifiedCards),
+    })).sort((a, b) => b.badCards - a.badCards),
     byShift: Array.from(byShift.values()),
   };
 }

@@ -128,12 +128,16 @@ const routes: FastifyPluginAsync = async (app) => {
     }
 
     const before = { ...record };
+    const nextGoodQty = d.goodQty ?? record.goodQty;
+    const nextBadQty = d.badQty ?? record.badQty;
+    if (nextGoodQty + nextBadQty <= 0) {
+      return reply.code(400).send({ error: "At least one card must be recorded. Delete the entry if it should be removed." });
+    }
 
     // defect reconciliation
     if (d.defects) {
-      const badQty = d.badQty ?? record.badQty;
       const sum = d.defects.reduce((a, x) => a + x.quantity, 0);
-      if (sum > 0 && sum !== badQty) {
+      if (sum > 0 && sum !== nextBadQty) {
         return reply.code(400).send({ error: "Defect quantities must sum to bad card quantity" });
       }
     }
@@ -142,6 +146,9 @@ const routes: FastifyPluginAsync = async (app) => {
       const u = await tx.productionRecord.update({
         where: { id: record.id },
         data: {
+          machineId: d.machineId ?? record.machineId,
+          shiftId: d.shiftId ?? record.shiftId,
+          productionDate: d.productionDate ? new Date(d.productionDate) : record.productionDate,
           goodQty: d.goodQty ?? record.goodQty,
           badQty: d.badQty ?? record.badQty,
           notes: d.notes ?? record.notes,
@@ -182,7 +189,7 @@ const routes: FastifyPluginAsync = async (app) => {
   // Soft delete
   app.delete("/:id", { preHandler: app.requirePermission(Permission.PRODUCTION_DELETE) as any }, async (request: any, reply) => {
     const record = await prisma.productionRecord.findUnique({ where: { id: request.params.id } });
-    if (!record) return reply.code(404).send({ error: "Not found" });
+    if (!record || record.isDeleted) return reply.code(404).send({ error: "Not found" });
     await prisma.productionRecord.update({ where: { id: record.id }, data: { isDeleted: true, correctionReason: "Deleted" } });
     await writeAudit({
       entityType: "ProductionRecord",

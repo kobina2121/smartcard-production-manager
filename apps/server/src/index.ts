@@ -1,5 +1,9 @@
 // apps/server/src/index.ts
 import Fastify from "fastify";
+import { spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import cors from "@fastify/cors";
 import { config } from "./config.js";
 import authPlugin from "./plugins/auth.js";
@@ -21,6 +25,7 @@ import settingsRoutes from "./routes/settings.js";
 import auditRoutes from "./routes/audit.js";
 import backupRoutes from "./routes/backup.js";
 import healthRoutes from "./routes/health.js";
+import { bootstrapLocalDatabase } from "./lib/bootstrap.js";
 
 const app = Fastify({ logger: true });
 
@@ -48,6 +53,17 @@ await app.register(backupRoutes, { prefix: "/api/backup" });
 
 const start = async () => {
   try {
+    const serverRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+    const schemaPath = resolve(serverRoot, "prisma/schema.prisma");
+    const prismaCli = createRequire(import.meta.url).resolve("prisma/build/index.js");
+    const migration = spawnSync(process.execPath, [prismaCli, "migrate", "deploy", "--schema", schemaPath], {
+      cwd: serverRoot,
+      env: { ...process.env, ...(process.versions.electron ? { ELECTRON_RUN_AS_NODE: "1" } : {}) },
+      stdio: "inherit",
+    });
+    if (migration.error) throw migration.error;
+    if (migration.status !== 0) throw new Error(`Database migrations failed (exit ${migration.status ?? "unknown"}).`);
+    await bootstrapLocalDatabase(prisma);
     await app.listen({ port: config.port, host: config.host });
     app.log.info(`Server listening on ${config.host}:${config.port}`);
   } catch (err) {

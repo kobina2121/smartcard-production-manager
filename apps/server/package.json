@@ -3,6 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "main": "dist/index.js",
+  "files": ["dist/**/*", "prisma/schema.prisma", "prisma/migrations/**/*", "package.json"],
   "scripts": {
     "dev": "pnpm --filter @scpm/shared build && tsx watch src/index.ts",
     "build": "tsc -p .",
@@ -26,13 +28,13 @@
     "exceljs": "^4.4.0",
     "fastify": "^4.28.1",
     "pdfkit": "^0.15.0",
+    "prisma": "^5.22.0",
     "zod": "^3.23.8"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^20.17.0",
     "@types/pdfkit": "^0.13.4",
-    "prisma": "^5.22.0",
     "tsx": "^4.19.1",
     "typescript": "^5.6.3",
     "vitest": "^2.1.3"

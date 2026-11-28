@@ -10,7 +10,7 @@ const routes: FastifyPluginAsync = async (app) => {
     } catch {
       dbOk = false;
     }
-    return { status: "ok", db: dbOk, time: new Date().toISOString() };
+    return { status: dbOk ? "ok" : "degraded", db: dbOk, time: new Date().toISOString() };
   });
 };
 

@@ -1,6 +1,7 @@
 // apps/server/prisma/schema.prisma
 generator client {
   provider = "prisma-client-js"
+  binaryTargets = ["native", "windows"]
 }
 
 datasource db {

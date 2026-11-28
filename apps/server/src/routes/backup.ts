@@ -15,7 +15,7 @@ const routes: FastifyPluginAsync = async (app) => {
 
   app.post("/create", { preHandler: app.requirePermission(Permission.BACKUP_MANAGE) as any }, async (request: any, reply) => {
     const settings = await prisma.systemSettings.findUnique({ where: { id: "singleton" } });
-    const backupPath = settings?.backupPath || "./backups";
+    const backupPath = settings?.backupPath || join(process.env.SCPM_DATA_DIR || process.cwd(), "backups");
     try {
       mkdirSync(backupPath, { recursive: true });
     } catch {
@@ -32,7 +32,7 @@ const routes: FastifyPluginAsync = async (app) => {
     const url = new URL(dbUrl);
     const env = {
       ...process.env,
-      PGPASSWORD: url.password,
+      PGPASSWORD: decodeURIComponent(url.password),
     };
     const args = [
       "-h", url.hostname,
@@ -45,7 +45,10 @@ const routes: FastifyPluginAsync = async (app) => {
     ];
 
     const result = await new Promise<{ ok: boolean; err?: string }>((resolve) => {
-      const proc = spawn("pg_dump", args, { env });
+      const pgDump = process.env.SCPM_PG_BIN_DIR
+        ? join(process.env.SCPM_PG_BIN_DIR, process.platform === "win32" ? "pg_dump.exe" : "pg_dump")
+        : "pg_dump";
+      const proc = spawn(pgDump, args, { env });
       let stderr = "";
       proc.stderr.on("data", (d) => (stderr += d.toString()));
       proc.on("close", (code) => {
@@ -82,7 +85,7 @@ const routes: FastifyPluginAsync = async (app) => {
     if (!filePath) return reply.code(400).send({ error: "filePath required" });
     const dbUrl = process.env.DATABASE_URL!;
     const url = new URL(dbUrl);
-    const env = { ...process.env, PGPASSWORD: url.password };
+    const env = { ...process.env, PGPASSWORD: decodeURIComponent(url.password) };
     const args = [
       "-h", url.hostname,
       "-p", url.port || "5432",
@@ -91,7 +94,10 @@ const routes: FastifyPluginAsync = async (app) => {
       "-f", filePath,
     ];
     const result = await new Promise<{ ok: boolean; err?: string }>((resolve) => {
-      const proc = spawn("psql", args, { env });
+      const psql = process.env.SCPM_PG_BIN_DIR
+        ? join(process.env.SCPM_PG_BIN_DIR, process.platform === "win32" ? "psql.exe" : "psql")
+        : "psql";
+      const proc = spawn(psql, args, { env });
       let stderr = "";
       proc.stderr.on("data", (d) => (stderr += d.toString()));
       proc.on("close", (code) => {

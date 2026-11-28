@@ -96,8 +96,8 @@ async function main() {
   for (let i = 1; i <= 3; i++) {
     await prisma.machine.upsert({
       where: { code: `M-0${i}` },
-      create: { code: `M-0${i}`, name: `Milling Machine ${i}`, status: "ACTIVE" },
-      update: {},
+      create: { code: `M-0${i}`, name: `Milling Machine ${i}`, machineCategory: "MILLING_EMBEDDING", subcategory: "Milling", status: "ACTIVE" },
+      update: { machineCategory: "MILLING_EMBEDDING", subcategory: "Milling" },
     });
   }
 
