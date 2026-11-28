@@ -9,11 +9,11 @@ export function DowntimePage() {
   const [shifts, setShifts] = useState<any[]>([]);
   const [form, setForm] = useState({ machineId: "", productionDate: new Date().toISOString().slice(0, 10), shiftId: "", startTime: "", endTime: "", reason: "MECHANICAL", notes: "" });
 
-  const load = () => api("/api/downtime?pageSize=50").then((r: any) => setItems(r.items));
+  const load = () => api("/api/downtime?pageSize=50").then((r: any) => setItems(Array.isArray(r?.items) ? r.items : []));
   useEffect(() => {
     load();
-    api("/api/machines?pageSize=100").then((r: any) => setMachines(r.items));
-    api("/api/shifts").then(setShifts);
+    api("/api/machines?pageSize=100").then((r: any) => setMachines(Array.isArray(r?.items) ? r.items : []));
+    api("/api/shifts").then((r: any) => setShifts(Array.isArray(r) ? r : []));
   }, []);
 
   const submit = async (e: React.FormEvent) => {

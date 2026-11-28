@@ -5,7 +5,7 @@ import { api } from "../lib/api";
 export function OperatorsPage() {
   const [users, setUsers] = useState<any[]>([]);
   const [form, setForm] = useState({ email: "", fullName: "", password: "", roleCode: "OPERATOR" });
-  const load = () => api("/api/users?pageSize=100").then((r: any) => setUsers(r.items));
+  const load = () => api("/api/users?pageSize=100").then((r: any) => setUsers(Array.isArray(r?.items) ? r.items : []));
   useEffect(() => { load(); }, []);
 
   const create = async (e: React.FormEvent) => {

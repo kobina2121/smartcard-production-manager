@@ -24,12 +24,13 @@ const nav = [
   { to: "/settings", label: "Settings", icon: Settings },
 ];
 
-export function Layout({ children }: { children: React.ReactNode }) {
+export function Layout({ children, sessionError = "", onRetrySessionCheck }: { children: React.ReactNode; sessionError?: string; onRetrySessionCheck?: () => void }) {
   const loc = useLocation();
   const navg = useNavigate();
   const { user, logout } = useAuth();
   const [now, setNow] = useState(new Date());
-  const [status, setStatus] = useState<"connected" | "offline">("connected");
+  const [status, setStatus] = useState<"checking" | "connected" | "offline">("checking");
+  const [apiError, setApiError] = useState<{ message: string; path: string } | null>(null);
 
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 1000);
@@ -37,16 +38,24 @@ export function Layout({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    const handleApiError = (event: Event) => {
+      setApiError((event as CustomEvent<{ message: string; path: string }>).detail);
+    };
+    window.addEventListener("scpm-api-error", handleApiError);
+    return () => window.removeEventListener("scpm-api-error", handleApiError);
+  }, []);
+
+  useEffect(() => {
     const check = async () => {
       try {
-        await api("/health");
-        setStatus("connected");
+        const health = await api<{ status?: string; db?: boolean }>("/health");
+        setStatus(health?.status === "ok" && health?.db === true ? "connected" : "offline");
       } catch {
         setStatus("offline");
       }
     };
     check();
-    const t = setInterval(check, 15000);
+    const t = setInterval(check, 5000);
     return () => clearInterval(t);
   }, []);
 
@@ -97,14 +106,25 @@ export function Layout({ children }: { children: React.ReactNode }) {
             {now.toLocaleDateString()} {now.toLocaleTimeString()}
           </div>
           <div className="flex items-center gap-4">
-            <span className={`flex items-center gap-1.5 text-xs ${status === "connected" ? "text-emerald-600" : "text-red-600"}`}>
-              {status === "connected" ? <Wifi size={14} /> : <WifiOff size={14} />}
-              {status === "connected" ? "Connected" : "Offline"}
+            <span className={`flex items-center gap-1.5 text-xs ${status === "connected" ? "text-emerald-600" : status === "offline" ? "text-red-600" : "text-slate-500"}`}>
+              {status === "offline" ? <WifiOff size={14} /> : <Wifi size={14} />}
+              {status === "connected" ? "Connected" : status === "offline" ? "Offline" : "Checking…"}
             </span>
             <div className="text-sm font-medium">{user?.fullName}</div>
           </div>
         </header>
-        <main className="flex-1 overflow-y-auto p-6">{children}</main>
+        <main className="flex-1 overflow-y-auto p-6">
+          {status === "offline" && <div role="status" className="mb-4 rounded border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">The app server or local PostgreSQL database is unavailable. This app stores data locally and does not need internet; check that the local services are running.</div>}
+          {sessionError && <div role="alert" className="mb-4 flex items-start justify-between gap-4 rounded border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <div><strong>Your sign-in is saved.</strong> The app could not verify your session just now. {sessionError}</div>
+            <button onClick={onRetrySessionCheck} className="shrink-0 font-medium underline">Retry</button>
+          </div>}
+          {apiError && <div role="alert" className="mb-4 flex items-start justify-between gap-4 rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            <div><strong>Could not load some page data.</strong> {apiError.message}<span className="ml-1 text-xs text-red-700">({apiError.path})</span></div>
+            <button onClick={() => setApiError(null)} aria-label="Dismiss error" className="font-semibold hover:text-red-950">×</button>
+          </div>}
+          {children}
+        </main>
       </div>
     </div>
   );

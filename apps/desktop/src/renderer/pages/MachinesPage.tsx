@@ -31,11 +31,11 @@ export function MachinesPage() {
   const [show, setShow] = useState(false);
   const [error, setError] = useState("");
 
-  const load = () => api("/api/machines?pageSize=100").then((r: any) => setMachines(r.items));
+  const load = () => api("/api/machines?pageSize=100").then((r: any) => setMachines(Array.isArray(r?.items) ? r.items : []));
   useEffect(() => {
     load();
     api("/api/users?pageSize=100")
-      .then((r: any) => setOperators(r.items.filter((u: any) => u.isActive)))
+      .then((r: any) => setOperators(Array.isArray(r?.items) ? r.items.filter((u: any) => u.isActive) : []))
       .catch(() => setOperators([]));
   }, []);
 

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { MachineCategory, machineCategoryLabel } from "@scpm/shared";
 import { api } from "../lib/api";
 
@@ -7,32 +8,52 @@ type PeriodTotal = { good: number; bad: number; total: number; goodRate: number;
 
 const numberFormat = new Intl.NumberFormat();
 const formatNumber = (value: number) => numberFormat.format(value ?? 0);
+const categoryValue = (row: any) => row.machineCategory ?? (
+  row.machineType === "PRINTING" ? MachineCategory.PRINTING_SERIALIZATION :
+  row.machineType === "MILLING" ? MachineCategory.MILLING_EMBEDDING : row.machineType
+);
 
 export function ReportsPage() {
   const [type, setType] = useState<ReportPeriod>("daily");
   const [from, setFrom] = useState(new Date().toISOString().slice(0, 10));
-  const [data, setData] = useState<any>(null);
+  const [report, setReport] = useState<{ key: string; data: any } | null>(null);
   const [machineCategory, setMachineCategory] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState(false);
   const requestId = useRef(0);
+  const queryKey = `${type}|${from}|${machineCategory}`;
+  // Never render a report for the previous filters while the next request is
+  // starting. Daily data has no `days` array, so stale data can crash weekly view.
+  const data = report?.key === queryKey ? report.data : null;
 
   const load = useCallback(async () => {
     const currentRequest = ++requestId.current;
-    setData(null);
+    setReport(null);
     setError("");
     setLoading(true);
     try {
       const category = machineCategory ? `&machineCategory=${encodeURIComponent(machineCategory)}` : "";
-      const result = await api(`/api/reports/${type}?from=${encodeURIComponent(from)}${category}`);
-      if (currentRequest === requestId.current) setData(result);
+      const result = await api<any>(`/api/reports/${type}?from=${encodeURIComponent(from)}${category}`);
+      const response = {
+        ...result,
+        byMachineCategory: (Array.isArray(result?.byMachineCategory) ? result.byMachineCategory : Array.isArray(result?.byMachineType) ? result.byMachineType : [])
+          .map((row: any) => ({ ...row, machineCategory: categoryValue(row) })),
+        bySubcategory: Array.isArray(result?.bySubcategory) ? result.bySubcategory.map((row: any) => ({ ...row, machineCategory: categoryValue(row) })) : [],
+        machines: Array.isArray(result?.machines) ? result.machines.map((row: any) => ({ ...row, machineCategory: categoryValue(row) })) : [],
+        byMachine: Array.isArray(result?.byMachine) ? result.byMachine.map((row: any) => ({ ...row, machineCategory: categoryValue(row) })) : [],
+      };
+      const complete = response.totals && (type === "daily"
+        ? Array.isArray(result?.machines)
+        : Array.isArray(result?.days) && Array.isArray(result?.byMachine));
+      if (!complete) throw new Error(`The ${type} report returned incomplete data. Refresh the report or restart the app server.`);
+      if (currentRequest === requestId.current) setReport({ key: queryKey, data: response });
     } catch (e: any) {
       if (currentRequest === requestId.current) setError(e?.message || "Could not load this report.");
     } finally {
       if (currentRequest === requestId.current) setLoading(false);
     }
-  }, [type, from, machineCategory]);
+  }, [type, from, machineCategory, queryKey]);
 
   // Keep the report in sync with every filter. In particular, category changes
   // must fetch a new report instead of leaving an empty page behind.
@@ -105,6 +126,7 @@ export function ReportsPage() {
     <header>
       <h1 className="text-2xl font-semibold text-slate-900">Production Reports</h1>
       <p className="mt-1 text-sm text-slate-500">Review good and bad card counts, quality rates, and production totals.</p>
+      <p className="mt-2 text-sm text-slate-600">To correct or remove a past production entry, <Link to="/production" className="font-medium text-navy-700 underline">open production history</Link>. Report totals update from those entries.</p>
     </header>
 
     <section className="rounded-lg border border-slate-200 bg-white p-4">

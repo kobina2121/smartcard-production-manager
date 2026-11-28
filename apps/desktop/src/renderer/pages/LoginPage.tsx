@@ -19,7 +19,7 @@ export function LoginPage() {
       const r = await api("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
       login(r.token, r.user);
     } catch (e: any) {
-      setErr(e.message);
+      setErr(e?.message || "Unable to sign in. Check your connection and try again.");
     } finally {
       setLoading(false);
     }

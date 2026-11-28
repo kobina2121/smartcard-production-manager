@@ -6,15 +6,18 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pi
 export function OverviewPage() {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const today = new Date().toISOString().slice(0, 10);
 
   useEffect(() => {
     api(`/api/reports/department?from=${today}`)
-      .then(setData)
+      .then((result: any) => setData({ ...result, machines: Array.isArray(result?.machines) ? result.machines : [] }))
+      .catch((e: any) => setError(e?.message || "Could not load the overview."))
       .finally(() => setLoading(false));
   }, []);
 
   if (loading) return <div>Loading...</div>;
+  if (error) return <div role="alert" className="rounded border border-red-200 bg-red-50 p-4 text-sm text-red-700">Could not load overview: {error}</div>;
   if (!data) return <div>No data</div>;
 
   const t = data.today;

@@ -4,7 +4,7 @@ import { api } from "../lib/api";
 
 export function ShiftsPage() {
   const [shifts, setShifts] = useState<any[]>([]);
-  const load = () => api("/api/shifts").then(setShifts);
+  const load = () => api("/api/shifts").then((r: any) => setShifts(Array.isArray(r) ? r : []));
   useEffect(() => { load(); }, []);
 
   const update = async (id: string, patch: any) => {

@@ -5,7 +5,7 @@ import { api } from "../lib/api";
 export function AuditLogsPage() {
   const [items, setItems] = useState<any[]>([]);
   useEffect(() => {
-    api("/api/audit?pageSize=50").then((r: any) => setItems(r.items));
+    api("/api/audit?pageSize=50").then((r: any) => setItems(Array.isArray(r?.items) ? r.items : []));
   }, []);
 
   return (

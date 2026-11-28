@@ -8,12 +8,24 @@ export function MachineDetailPage() {
   const { id } = useParams();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    api(`/api/reports/machine/${id}`).then(setData).finally(() => setLoading(false));
+    setLoading(true);
+    setError("");
+    api<any>(`/api/reports/machine/${id}`)
+      .then((result) => {
+        if (!result?.machine || !result?.daily?.totals || !result?.weekly?.totals || !result?.monthly?.totals) {
+          throw new Error("The machine report returned incomplete data.");
+        }
+        setData({ ...result, weekly: { ...result.weekly, days: Array.isArray(result.weekly.days) ? result.weekly.days : [] } });
+      })
+      .catch((e: any) => setError(e?.message || "Could not load this machine report."))
+      .finally(() => setLoading(false));
   }, [id]);
 
   if (loading) return <div>Loading...</div>;
+  if (error) return <div role="alert" className="rounded border border-red-200 bg-red-50 p-4 text-sm text-red-700">Could not load machine report: {error}</div>;
   if (!data) return <div>Not found</div>;
 
   const m = data.machine;
