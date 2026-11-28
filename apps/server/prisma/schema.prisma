@@ -1,0 +1,304 @@
+// apps/server/prisma/schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoleCode {
+  ADMIN
+  SUPERVISOR
+  OPERATOR
+}
+
+enum MachineStatus {
+  ACTIVE
+  INACTIVE
+  MAINTENANCE
+}
+
+enum MachineCategory {
+  PRINTING_SERIALIZATION
+  MILLING_EMBEDDING
+}
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  ON_HOLD
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  CORRECTION
+  LOGIN
+  LOGOUT
+}
+
+enum DowntimeReason {
+  MECHANICAL
+  ELECTRICAL
+  MATERIAL
+  SOFTWARE
+  MAINTENANCE
+  OTHER
+}
+
+enum BackupStatus {
+  SUCCESS
+  FAILED
+  IN_PROGRESS
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  code        RoleCode @unique
+  name        String
+  permissions Json
+  users       User[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String
+  fullName     String
+  roleId       String
+  role         Role      @relation(fields: [roleId], references: [id])
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  assignedMachines  Machine[]          @relation("MachineOperator")
+  productionRecords ProductionRecord[] @relation("RecordOperator")
+  createdRecords    ProductionRecord[] @relation("RecordCreator")
+  updatedRecords    ProductionRecord[] @relation("RecordUpdater")
+  downtimes         MachineDowntime[]
+  tasksAssigned     ProductionTask[]   @relation("TaskAssignee")
+  auditLogs         AuditLog[]
+  targetsCreated    ProductionTarget[]
+
+  @@index([roleId])
+  @@index([isActive])
+}
+
+model Machine {
+  id                 String          @id @default(uuid())
+  code               String          @unique
+  name               String
+  machineCategory    MachineCategory @default(MILLING_EMBEDDING)
+  subcategory        String?
+  description        String?
+  status             MachineStatus   @default(ACTIVE)
+  assignedOperatorId String?
+  assignedOperator   User?           @relation("MachineOperator", fields: [assignedOperatorId], references: [id])
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  deactivatedAt      DateTime?
+
+  productionRecords ProductionRecord[]
+  tasks             ProductionTask[]
+  targets           ProductionTarget[]
+  downtimes         MachineDowntime[]
+
+  @@index([status])
+  @@index([assignedOperatorId])
+}
+
+model Shift {
+  id              String   @id @default(uuid())
+  code            String   @unique
+  name            String
+  startTime       String // HH:mm
+  endTime         String // HH:mm
+  crossesMidnight Boolean  @default(false)
+  isActive        Boolean  @default(true)
+  sortOrder       Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  productionRecords ProductionRecord[]
+  tasks             ProductionTask[]
+  targets           ProductionTarget[]
+  downtimes         MachineDowntime[]
+}
+
+model DefectCategory {
+  id        String   @id @default(uuid())
+  code      String   @unique
+  name      String
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  defects ProductionDefect[]
+}
+
+model ProductionRecord {
+  id               String   @id @default(uuid())
+  machineId        String
+  machine          Machine  @relation(fields: [machineId], references: [id])
+  shiftId          String
+  shift            Shift    @relation(fields: [shiftId], references: [id])
+  productionDate   DateTime @db.Date
+  goodQty          Int
+  badQty           Int
+  notes            String?
+  operatorId       String
+  operator         User     @relation("RecordOperator", fields: [operatorId], references: [id])
+  createdById      String
+  createdBy        User     @relation("RecordCreator", fields: [createdById], references: [id])
+  updatedById      String?
+  updatedBy        User?    @relation("RecordUpdater", fields: [updatedById], references: [id])
+  isDeleted        Boolean  @default(false)
+  correctionReason String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  defects ProductionDefect[]
+
+  @@index([machineId, productionDate])
+  @@index([shiftId, productionDate])
+  @@index([operatorId])
+  @@index([productionDate])
+  @@index([createdAt])
+  @@index([isDeleted])
+}
+
+model ProductionDefect {
+  id                 String           @id @default(uuid())
+  productionRecordId String
+  productionRecord   ProductionRecord @relation(fields: [productionRecordId], references: [id], onDelete: Cascade)
+  defectCategoryId   String
+  defectCategory     DefectCategory   @relation(fields: [defectCategoryId], references: [id])
+  quantity           Int
+  notes              String?
+  createdAt          DateTime         @default(now())
+
+  @@unique([productionRecordId, defectCategoryId])
+  @@index([defectCategoryId])
+}
+
+model ProductionTask {
+  id                 String       @id @default(uuid())
+  machineId          String
+  machine            Machine      @relation(fields: [machineId], references: [id])
+  title              String
+  description        String?
+  assignedOperatorId String?
+  assignedOperator   User?        @relation("TaskAssignee", fields: [assignedOperatorId], references: [id])
+  productionDate     DateTime     @db.Date
+  shiftId            String
+  shift              Shift        @relation(fields: [shiftId], references: [id])
+  targetQty          Int          @default(0)
+  priority           TaskPriority @default(MEDIUM)
+  deadline           DateTime?
+  status             TaskStatus   @default(PENDING)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+  completedAt        DateTime?
+
+  @@index([machineId, productionDate])
+  @@index([assignedOperatorId])
+  @@index([status])
+}
+
+model ProductionTarget {
+  id             String    @id @default(uuid())
+  machineId      String
+  machine        Machine   @relation(fields: [machineId], references: [id])
+  shiftId        String?
+  shift          Shift?    @relation(fields: [shiftId], references: [id])
+  productionDate DateTime? @db.Date
+  targetQty      Int
+  effectiveFrom  DateTime? @db.Date
+  effectiveTo    DateTime? @db.Date
+  createdById    String
+  createdBy      User      @relation(fields: [createdById], references: [id])
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([machineId])
+  @@index([machineId, productionDate])
+}
+
+model MachineDowntime {
+  id              String         @id @default(uuid())
+  machineId       String
+  machine         Machine        @relation(fields: [machineId], references: [id])
+  productionDate  DateTime       @db.Date
+  shiftId         String
+  shift           Shift          @relation(fields: [shiftId], references: [id])
+  startTime       DateTime
+  endTime         DateTime
+  durationMinutes Int
+  reason          DowntimeReason
+  operatorId      String
+  operator        User           @relation(fields: [operatorId], references: [id])
+  notes           String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@index([machineId, productionDate])
+  @@index([shiftId, productionDate])
+}
+
+model AuditLog {
+  id         String      @id @default(uuid())
+  entityType String
+  entityId   String
+  action     AuditAction
+  userId     String
+  user       User        @relation(fields: [userId], references: [id])
+  before     Json?
+  after      Json?
+  reason     String?
+  ipAddress  String?
+  createdAt  DateTime    @default(now())
+
+  @@index([entityType, entityId])
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model SystemSettings {
+  id                           String    @id @default("singleton")
+  companyName                  String    @default("SmartCard Manufacturing")
+  departmentName               String    @default("Milling & Embedding Department")
+  timezone                     String    @default("UTC")
+  backupPath                   String?
+  autoBackupEnabled            Boolean   @default(false)
+  autoBackupIntervalHours      Int       @default(24)
+  lastBackupAt                 DateTime?
+  defectClassificationRequired Boolean   @default(false)
+  createdAt                    DateTime  @default(now())
+  updatedAt                    DateTime  @updatedAt
+}
+
+model BackupRecord {
+  id           String       @id @default(uuid())
+  filePath     String
+  sizeBytes    BigInt?
+  status       BackupStatus
+  startedAt    DateTime     @default(now())
+  completedAt  DateTime?
+  triggeredBy  String?
+  errorMessage String?
+}

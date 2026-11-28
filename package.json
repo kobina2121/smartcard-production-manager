@@ -1,0 +1,30 @@
+{
+  "name": "smartcard-production-manager",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Offline-first desktop production management system for Milling & Embedding and Printing / Serialization.",
+  "scripts": {
+    "dev": "pnpm --filter @scpm/shared build && pnpm --parallel --filter \"./apps/*\" dev",
+    "build": "pnpm -r build",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
+    "db:migrate": "pnpm --filter @scpm/server prisma:migrate",
+    "db:seed": "pnpm --filter @scpm/server prisma:seed",
+    "db:studio": "pnpm --filter @scpm/server prisma:studio"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@prisma/client",
+      "@prisma/engines",
+      "esbuild",
+      "prisma"
+    ]
+  }
+}

@@ -1,0 +1,6 @@
+ALTER TYPE "MachineType" RENAME TO "MachineCategory";
+ALTER TYPE "MachineCategory" RENAME VALUE 'PRINTING' TO 'PRINTING_SERIALIZATION';
+ALTER TYPE "MachineCategory" RENAME VALUE 'MILLING' TO 'MILLING_EMBEDDING';
+
+ALTER TABLE "Machine" RENAME COLUMN "machineType" TO "machineCategory";
+ALTER TABLE "Machine" ADD COLUMN "subcategory" TEXT;

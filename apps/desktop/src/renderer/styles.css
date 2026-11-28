@@ -1,0 +1,8 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body { font-family: Inter, system-ui, -apple-system, sans-serif; }
+
+button, input, select, textarea { transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease; }
+input:focus, select:focus, textarea:focus { outline: 2px solid #f20d20; outline-offset: 1px; border-color: #df0a1d; }

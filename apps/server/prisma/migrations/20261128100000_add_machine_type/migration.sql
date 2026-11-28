@@ -1,0 +1,4 @@
+CREATE TYPE "MachineType" AS ENUM ('PRINTING', 'MILLING');
+
+ALTER TABLE "Machine"
+ADD COLUMN "machineType" "MachineType" NOT NULL DEFAULT 'MILLING';
