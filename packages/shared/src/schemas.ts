@@ -93,6 +93,9 @@ export const productionEntrySchema = z
 export type ProductionEntryInput = z.infer<typeof productionEntrySchema>;
 
 export const productionUpdateSchema = z.object({
+  machineId: uuidSchema.optional(),
+  shiftId: uuidSchema.optional(),
+  productionDate: isoDate.optional(),
   goodQty: nonNegInt.optional(),
   badQty: nonNegInt.optional(),
   notes: z.string().max(1000).optional(),
